@@ -1,17 +1,18 @@
 // The play page: input, the fixed-step loop, the HUD, the harbour panel, the chart and saving.
 import { newGame, step, DT, GOODS, GOOD_NAMES, TRADE, UPGRADES, WHEEL_PRICE, ask, bid, capacity, cargo, hullMax, dockable, dock, buy, sell, upgrade, repair, repairCost, buyWheel, serialize, restore, wrap } from './sim.js';
+import { loadSea } from './sea.js';
 import { createRenderer, drawChart } from './render.js';
 import { createAudio } from './audio.js';
 import { createBot } from './bot.js';
 
-const SAVE = 'brine-brie-save-v1';
+const SAVE = 'brine-brie-save-v2';   // v2: the open-sea map; v1 saves were on the old archipelago
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const SPEED = Math.min(30, Math.max(1, Number(params.get('speed')) || 1));   // test runs only
 const touchUI = matchMedia('(pointer: coarse)').matches;
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-const map = await fetch('world/sea.json').then(r => r.json());
+const map = await loadSea();
 const audio = createAudio();
 if (touchUI) $('castoff').textContent = 'Cast off';
 let game = null, renderer = null, bot = null;
@@ -25,6 +26,7 @@ const held = k => keys.has(k) || (tapSteps.get(k) ?? 0) > 0;
 const touch = { steer: 0, sail: 0 };
 const frameMs = [];
 window.__game = () => game;
+window.__renderer = () => renderer;
 window.__frames = () => { const a = frameMs.splice(0).sort((x, y) => x - y); return { n: a.length, p50: a[a.length >> 1], p95: a[Math.floor(a.length * 0.95)], max: a.at(-1) }; };   // for the browser checks in _src/tests
 
 // ------------------------------------------------------------------ start
@@ -32,7 +34,7 @@ window.__frames = () => { const a = frameMs.splice(0).sort((x, y) => x - y); ret
 function begin(g, fresh) {
   game = g;
   bot = params.has('bot') ? createBot(game) : null;
-  renderer = createRenderer($('sea'), game, map, { reducedMotion, waypoint: () => waypoint, dockHint: touchUI ? 'Tap Tie up' : 'E / Space: tie up' });
+  renderer = createRenderer($('sea'), game, map, { reducedMotion, snap: () => window.__snap, waypoint: () => waypoint, dockHint: touchUI ? 'Tap Tie up' : 'E / Space: tie up' });
   let savedFlags = null; try { savedFlags = JSON.parse(localStorage.getItem(SAVE + '-flags')); } catch { /* none */ }
   Object.assign(flags, fresh || !savedFlags ? { steered: false, sold: false, sailed: false } : savedFlags);
   waypoint = null;
@@ -139,6 +141,7 @@ function tick(t) {
     acc += dt * SPEED;
     while (acc >= DT) {
       const wasDocked = game.state.docked;
+      renderer.beforeStep();
       step(game, panelOpen && !bot ? { steer: 0, sail: 0 } : readInput());
       if (wasDocked !== null && game.state.docked === null) { closePanel(); flags.sailed = true; audio.play('sail'); }
       drain();
@@ -148,7 +151,7 @@ function tick(t) {
     saveTimer += dt;
     if (saveTimer > 5) { saveTimer = 0; save(); }
   }
-  renderer.frame(t);
+  renderer.frame(t, paused || chartOpen ? 1 : Math.min(1, acc / DT));
   audio.sea(game.state.docked === null ? game.state.boat.speed : 0);
   hud();
   frameMs.push(performance.now() - f0);
@@ -231,7 +234,7 @@ function openPanel() {
   $('port').querySelector('button:not([disabled])')?.focus({ preventScroll: true });
 }
 function closePanel() { panelOpen = false; $('port').hidden = true; $('sea').focus({ preventScroll: true }); }
-function castOff() { if (game.state.docked === null) return; step(game, { sail: 1 }); closePanel(); flags.sailed = true; audio.play('sail'); }
+function castOff() { if (game.state.docked === null) return; renderer.beforeStep(); step(game, { sail: 1 }); closePanel(); flags.sailed = true; audio.play('sail'); }
 
 function renderPanel() {
   const s = game.state, p = s.ports[s.docked];

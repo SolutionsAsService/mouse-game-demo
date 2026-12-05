@@ -150,22 +150,34 @@ export function step(game, input = {}) {
 /** Shared sailing physics for the player and the pirate. */
 export function sail(world, b, input, wind, factor, dt, noGo, onBump) {
   b.sail = Math.min(1, Math.max(0, b.sail + (input.sail || 0) * 0.8 * dt));
-  const turn = (input.steer || 0) * (0.9 + 0.35 * Math.abs(b.speed)) * dt;
+  // The tiller eases over and back (about a fifth of a second), so the bow swings instead of snapping.
+  const want = Math.max(-1, Math.min(1, input.steer || 0));
+  b.rudder = (b.rudder || 0) + (want - (b.rudder || 0)) * Math.min(1, dt * 6);
+  const turn = b.rudder * (0.9 + 0.35 * Math.abs(b.speed)) * dt;
   b.heading = wrap(b.heading + turn);
   const rel = wrap(b.heading - wind.from);
   // In irons or becalmed the crew takes to the oars: slow, but never stuck.
   const target = Math.max(MAX_SPEED * factor * b.sail * polar(rel, noGo) * wind.speed, b.sail > 0.05 ? OARS : 0);
   // Momentum: speed eases toward what the wind gives; in irons the boat coasts to a stop.
   b.speed += (target - b.speed) * Math.min(1, dt * (target > b.speed ? 0.6 : 0.9));
-  const dir = Math.sign(b.speed) || 1;
-  const nx = b.x + Math.sin(b.heading) * b.speed * dt, ny = b.y - Math.cos(b.heading) * b.speed * dt;
-  const px = nx + Math.sin(b.heading) * 0.35 * dir, py = ny - Math.cos(b.heading) * 0.35 * dir;
-  if (isSea(world, nx, ny) && isSea(world, px, py)) { b.x = nx; b.y = ny; }
+  const fx = Math.sin(b.heading), fy = -Math.cos(b.heading);
+  const mx = fx * b.speed * dt, my = fy * b.speed * dt;
+  // Clear water at a point, with the hull's length ahead of it in the direction of travel.
+  const clear = (x, y, dx, dy) => { const l = Math.hypot(dx, dy) || 1; return isSea(world, x, y) && isSea(world, x + dx / l * 0.35, y + dy / l * 0.35); };
+  if (clear(b.x + mx, b.y + my, mx, my)) { b.x += mx; b.y += my; }
   else {
-    // Aground: the bow stops on the rocks; turn away and sail off.
-    if (Math.abs(b.speed) > 1.5 && b.bumped <= 0) onBump?.();
-    b.bumped = 0.8;
-    b.speed = 0;
+    // Graze: slide along the shore on whichever axis is open, losing some way.
+    const ax = clear(b.x + mx, b.y, mx, 0) ? Math.abs(mx) : 0, ay = clear(b.x, b.y + my, 0, my) ? Math.abs(my) : 0;
+    const along = Math.max(ax, ay) / (Math.hypot(mx, my) || 1);   // 1 = parallel to the coast, 0 = head-on
+    if (along > 0.25) {
+      if (ax >= ay) b.x += mx; else b.y += my;
+      b.speed *= 1 - dt * 1.5;
+    } else {
+      // Head-on: the bow stops on the rocks; turn away and sail off.
+      if (Math.abs(b.speed) > 1.5 && b.bumped <= 0) onBump?.();
+      b.bumped = 0.8;
+      b.speed = 0;
+    }
   }
   b.bumped = Math.max(0, (b.bumped || 0) - dt);
 }

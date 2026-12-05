@@ -183,3 +183,108 @@ Round 2 had no ADAPT, SCRAP or REOPEN, so the panel stopped.
 - [x] Measurements printed at the final state, with claim-audit counts
 - [x] S1 to S7 shown
 - [x] Anchor Ledger complete
+
+
+---
+
+# Round 2 (2026-12-05): "movement is very shaky … more open sea"
+
+Owner verdict on round 1: **B+**, "a great A idea, just need execution". **Mode: Player-first. Run type: Polish** (concept, verbs and rules frozen). Must-haves 10 and 11 were added to VISION.md first.
+
+**Premortem R0:**
+1. The boat judders on a 120/144 Hz screen.
+2. The camera steps 5 px at a time.
+3. A turning sprite shimmers.
+4. The boat stops dead on every graze of a coast.
+5. The bot captain's course flaps.
+6. The sea is cramped, so most time goes on dodging land.
+
+## Decision Records
+
+### Move M8: Draw between sim steps (KEEP-THE-RULE)
+- **Anchor:** feel/continuity (Swink).
+- **Hypothesis:** at refresh rates above 60 Hz, positions only change on 60 Hz steps, which reads as shake. Drawing between the previous and current step removes it.
+- **Options:**
+  - (a) run the sim at the display rate (breaks determinism)
+  - (b) interpolate when drawing
+
+  Chose (b).
+- **Measurement (144 Hz, boat at 3.2 tiles/s, 432 frames):**
+
+  | | Before | After |
+  |---|---|---|
+  | Boat-on-screen step SD | 2.23 px | 0.17 px |
+  | Frames where the boat didn't move against the sea | 360 | 92 |
+
+  The 92 are frames where the boat moves less than a pixel.
+- **Result:** KEEP.
+
+### Move M9: Sub-pixel camera and exact ship placement (KEEP-THE-RULE)
+- **Anchor:** feel/camera.
+- **Hypothesis:** the camera snapped to whole buffer pixels, which are 5 screen px at 1280 wide.
+- **Options:**
+  - (a) render at full resolution, losing the pixel-art look
+  - (b) keep the low-resolution buffer, shift it by the leftover fraction when scaling up, and draw ships from their own sprite at the exact screen position
+
+  Chose (b).
+- **Measurement:** boat-against-sea step SD went from 1.85 to 0.44 px.
+- **Result:** KEEP.
+
+### Move M10: 64 fixed headings for the sprite (KEEP-THE-RULE)
+- **Hypothesis:** re-rasterising a 10-pixel hull at every angle makes its outline shimmer while turning.
+- **Change:** draw it at 64 fixed headings, so each angle always looks the same.
+- **Result:** KEEP. The difference was judged from screenshots and is not measured.
+
+### Move M11: Eased rudder and sliding along coasts (BREAK)
+- **Anchor:** feel/game-feel.
+- **Hypothesis:** the heading started and stopped turning instantly, and every touch of the coast stopped the boat dead. An eased tiller, and sliding when the contact is glancing, make it feel like a boat.
+- **Change:** a tiller that eases over and back (about 0.2 s), and a slide along the shore when the contact is more than 25% parallel to it. Only head-on hits damage the hull.
+- **Measurement:** bot bumps per voyage, seed 1: 9 → 7 on the old map and 4 on the new one; all seeds still win.
+- **Result:** KEEP.
+
+### Move M12: A steadier bot captain (KEEP-THE-RULE)
+- **Change:** it re-plans five times a second instead of every step, or at once if blocked.
+- **Measurement:** wins on seeds 1 to 6, so it remains the solvability oracle.
+- **Result:** KEEP.
+
+### Move M13: Open-sea map (BREAK)
+- **Anchor:** world/space-for-the-verb.
+- **Options:**
+  - (a) archipelago at its 50% water cap
+  - (b) Terrain's new `open_sea` chunk generator, searched over 216 seed and chunk pairs for island count, harbours on separate islands, and land on the generator's border-slope line
+  - (c) hand-made map
+
+  Chose (b): seed 9, chunk (2,1), 86% water.
+- **Measurement:**
+
+  | | Before | After |
+  |---|---|---|
+  | Sea share | 0.50 | 0.86 |
+  | Harbour-to-harbour routes | 86–288 tiles | 49–147 tiles |
+  | Bot voyage | ~400 s | 204–302 s |
+
+  The home port was moved from a cove to open water: the pick now scores sea within 7 tiles minus distance from the middle.
+- **Result:** ADAPT.
+
+### Move M14: Map URL versioned by content hash (KEEP-THE-RULE)
+- **Found in play:** after the regeneration, the browser served the cached old map under new code.
+- **Change:** the map URL now carries its content hash (`site/js/sea.js`), and a Forge check fails if the version is stale. The save key moved to v2, so old saves don't load onto the new sea.
+- **Result:** KEEP.
+
+## Panel, WHOLE, round 3 (single-voice; 1280×800, played and measured)
+| Critic | Observed | Verdict |
+|---|---|---|
+| Swink (*Game Feel*) | Smooth interpolated motion; the bow swings rather than snaps; grazes slide | PASS |
+| Csikszentmihalyi (*Flow*) | Open water from the first cast-off; routes are half as long | PASS |
+| Norman | Chart and markers match the new map; versioned URL | PASS |
+| Game Accessibility Guidelines | Reduced motion still disables the look-ahead and the waves; taps still work | PASS |
+| Player left out (on a 144 Hz laptop) | Measured smooth at 144 Hz | PASS |
+
+## Measurements at the final state
+- Forge passes 7/7 checks; the first now also fails on a stale map version.
+- Bot wins: 204 s, 204 s and 302 s on seeds 1 to 3.
+- Smoothness: boat-on-screen step SD 0.17 px, boat-against-sea step SD 0.43 px at 144 Hz.
+
+**Open items:**
+1. **Terrain `open_sea` bug.** Heights are scaled linearly across the border slope, so at 80%+ water no land forms in the slope and coasts end in straight lines at x and y = slope width (21 tiles at 128²). This map still shows short straight edges on its southwest island. Proposed fix (in shadw-terrain): subtract a falloff instead of multiplying, or rank-normalise per band.
+2. Pirate difficulty still needs a human playtest.

@@ -96,14 +96,25 @@ function paintPort(ctx, world, p) {
   ctx.fillStyle = PORT_ROOF[p.id]; ctx.fillRect(dx * P + 7, dy * P - 3, 3, 2);
 }
 
-/** The renderer for the live game. */
+/** The renderer for the live game.
+ *  Smoothness: the sim steps at 60 Hz, but ships are drawn between the last two steps (`beforeStep`
+ *  records the previous pose), the camera scrolls by fractions of a buffer pixel, and ships are placed
+ *  at their exact screen position from their own sprite, so nothing snaps to the coarse pixel grid. */
+const LOOK = { hull: '#8a5a32', trim: '#c79a5b', sail: '#f3ead2', flag: '#e7b93a', mouse: true };
+const CATS = { hull: '#2b2230', trim: '#5a3a3a', sail: '#7e2a2a', flag: '#111', skull: true };
+const SPR = 36;   // sprite size in buffer pixels
+
 export function createRenderer(canvas, game, map, opts = {}) {
   const ctx = canvas.getContext('2d');
   const terrain = paintTerrain(game.world, map, game.state.ports);
   const buf = document.createElement('canvas'), bx = buf.getContext('2d');
-  const cam = { x: game.state.boat.x, y: game.state.boat.y };
+  const spr = document.createElement('canvas'); spr.width = spr.height = SPR;
+  const sx2 = spr.getContext('2d');
+  const cam = { x: game.state.boat.x, y: game.state.boat.y }, lead = { x: 0, y: 0 };
   const wake = [], sparks = [];
-  let scale = 4, shake = 0, lastT = 0;
+  let scale = 4, shake = 0, lastT = 0, wakeTimer = 0;
+  const pose = o => ({ x: o.x, y: o.y, h: o.heading });
+  let prev = { boat: pose(game.state.boat), pirate: pose(game.state.pirate) };
   const reduced = () => opts.reducedMotion?.() ?? false;
 
   function resize() {
@@ -113,31 +124,48 @@ export function createRenderer(canvas, game, map, opts = {}) {
     if (canvas.width !== devW || canvas.height !== devH) { canvas.width = devW; canvas.height = devH; }
     const tilesAcross = Math.max(15, Math.min(34, cw / 38));
     scale = Math.max(1, Math.round(devW / (tilesAcross * P)));
-    buf.width = Math.ceil(devW / scale) + 2; buf.height = Math.ceil(devH / scale) + 2;
+    const bw = Math.ceil(devW / scale) + 2, bh = Math.ceil(devH / scale) + 2;
+    if (buf.width !== bw || buf.height !== bh) { buf.width = bw; buf.height = bh; }
   }
 
   function burst(x, y, color, n = 10) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, v = 0.5 + Math.random() * 1.5; sparks.push({ x, y, vx: Math.sin(a) * v, vy: Math.cos(a) * v, life: 0.7, color }); } }
   function onEvent(e) {
     const b = game.state.boat;
-    if (e.t === 'bump' && !reduced()) shake = 0.35;
+    if (e.t === 'bump' && !reduced()) shake = 0.25;
     if (e.t === 'crate') burst(e.x, e.y, '#f6d34a', 14);
     if (e.t === 'robbed') burst(b.x, b.y, '#d9473a', 18);
+    if (e.t === 'towed') { prev.boat = pose(b); cam.x = b.x; cam.y = b.y; }
+  }
+  /** Call once before every sim step, so frames can draw between the last two steps. */
+  function beforeStep() { prev = { boat: pose(game.state.boat), pirate: pose(game.state.pirate) }; }
+
+  function between(a, o, alpha) {
+    // A jump (docking, towing) is drawn where it lands, not slid across the map.
+    if (Math.hypot(o.x - a.x, o.y - a.y) > 1.5) return pose(o);
+    return { x: a.x + (o.x - a.x) * alpha, y: a.y + (o.y - a.y) * alpha, h: a.h + wrap(o.heading - a.h) * alpha };
   }
 
-  function frame(t) {
+  const debug = { frames: [] };
+  function frame(t, alpha = 1) {
+    const snap = !!opts.snap?.();   // test only: draw as the first build did (no interpolation, whole-pixel camera)
+    if (snap) alpha = 1;
     const dt = Math.max(0, Math.min(0.05, (t - lastT) / 1000 || 0)); lastT = Math.max(lastT, t);
     resize();
-    const s = game.state, b = s.boat;
-    // Camera leads the bow a little.
-    const lead = reduced() ? 0 : Math.min(3, Math.abs(b.speed)) * 0.9;
-    const tx = b.x + Math.sin(b.heading) * lead, ty = b.y - Math.cos(b.heading) * lead;
-    const k = reduced() ? 1 : 1 - Math.exp(-dt * 3);
-    cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k;
-    const vw = buf.width / P, vh = buf.height / P;
+    const s = game.state, b = s.boat, p = s.pirate;
+    const B = between(prev.boat, b, alpha), Pi = between(prev.pirate, p, alpha);
+    // Camera: the look-ahead turns slowly with the bow, and the camera eases after boat + look-ahead.
+    const ahead = reduced() ? 0 : Math.min(3, Math.abs(b.speed)) * 0.8;
+    const kl = 1 - Math.exp(-dt * 1.2), kc = reduced() ? 1 : 1 - Math.exp(-dt * 5);
+    lead.x += (Math.sin(B.h) * ahead - lead.x) * kl; lead.y += (-Math.cos(B.h) * ahead - lead.y) * kl;
+    cam.x += (B.x + lead.x - cam.x) * kc; cam.y += (B.y + lead.y - cam.y) * kc;
+    const vw = (buf.width - 2) / P, vh = (buf.height - 2) / P;
     cam.x = Math.max(vw / 2, Math.min(game.world.w - vw / 2, cam.x));
     cam.y = Math.max(vh / 2, Math.min(game.world.h - vh / 2, cam.y));
-    let ox = Math.round(cam.x * P - buf.width / 2), oy = Math.round(cam.y * P - buf.height / 2);
-    if (shake > 0) { shake -= dt; ox += Math.round((Math.random() - 0.5) * 3); oy += Math.round((Math.random() - 0.5) * 3); }
+    let camX = cam.x * P - (buf.width - 2) / 2, camY = cam.y * P - (buf.height - 2) / 2;
+    if (shake > 0) { shake -= dt; const a = shake * 6; camX += Math.sin(t / 23) * a; camY += Math.cos(t / 29) * a; }
+    if (snap) { camX = Math.round(camX); camY = Math.round(camY); }
+    const ox = Math.floor(camX), oy = Math.floor(camY);
+    const fx = camX - ox, fy = camY - oy;          // the sub-pixel part, applied when scaling up
     const sx = x => x * P - ox, sy = y => y * P - oy;
 
     bx.imageSmoothingEnabled = false;
@@ -145,11 +173,13 @@ export function createRenderer(canvas, game, map, opts = {}) {
     bx.drawImage(terrain, -ox, -oy);
     waves(bx, game.world, ox, oy, t / 1000, reduced());
 
-    // Wake.
-    if (s.docked === null && Math.abs(b.speed) > 0.4 && !reduced()) {
-      wake.push({ x: b.x - Math.sin(b.heading) * 0.55, y: b.y + Math.cos(b.heading) * 0.55, life: 1.6 });
+    // Wake: laid down by time, not per frame, so it looks the same at any refresh rate.
+    wakeTimer += dt;
+    if (s.docked === null && Math.abs(b.speed) > 0.4 && !reduced() && wakeTimer > 1 / 30) {
+      wakeTimer = 0;
+      wake.push({ x: B.x - Math.sin(B.h) * 0.6, y: B.y + Math.cos(B.h) * 0.6, life: 1.6 });
     }
-    for (let i = wake.length - 1; i >= 0; i--) { const w = wake[i]; w.life -= dt; if (w.life <= 0) { wake.splice(i, 1); continue; } bx.fillStyle = `rgba(220,240,240,${w.life * 0.35})`; const r = (1.6 - w.life) * 1.5; bx.fillRect(Math.round(sx(w.x) - r), Math.round(sy(w.y)), Math.max(1, Math.round(r * 2)), 1); }
+    for (let i = wake.length - 1; i >= 0; i--) { const w = wake[i]; w.life -= dt; if (w.life <= 0) { wake.splice(i, 1); continue; } bx.fillStyle = `rgba(220,240,240,${w.life * 0.3})`; const r = (1.6 - w.life) * 1.5; bx.fillRect(Math.round(sx(w.x) - r), Math.round(sy(w.y)), Math.max(1, Math.round(r * 2)), 1); }
 
     // Crates of cheese, bobbing.
     for (const c of s.crates) {
@@ -161,27 +191,38 @@ export function createRenderer(canvas, game, map, opts = {}) {
       bx.fillStyle = '#b07d1c'; bx.fillRect(x - 1, y - 1, 1, 1); bx.fillRect(x + 1, y, 1, 1);
     }
 
-    // The pirate, with her sight ring when your hold is worth robbing.
-    const p = s.pirate;
-    if (cargo(s) >= 2 && Math.hypot(p.x - b.x, p.y - b.y) < PIRATE_SIGHT + 8) {
+    // The pirate's sight ring when your hold is worth robbing.
+    if (cargo(s) >= 2 && Math.hypot(Pi.x - B.x, Pi.y - B.y) < PIRATE_SIGHT + 8) {
       bx.strokeStyle = p.chasing ? 'rgba(230,70,60,.7)' : 'rgba(230,70,60,.28)'; bx.lineWidth = 1;
-      bx.beginPath(); bx.arc(sx(p.x), sy(p.y), PIRATE_SIGHT * P, 0, 6.283); bx.stroke();
+      bx.beginPath(); bx.arc(sx(Pi.x), sy(Pi.y), PIRATE_SIGHT * P, 0, 6.283); bx.stroke();
     }
-    drawShip(bx, sx(p.x), sy(p.y), p.heading, p.sail ?? 1, s.wind.from, { hull: '#2b2230', trim: '#5a3a3a', sail: '#7e2a2a', flag: '#111', skull: true });
-    drawShip(bx, sx(b.x), sy(b.y), b.heading, b.sail, s.wind.from, { hull: '#8a5a32', trim: '#c79a5b', sail: '#f3ead2', flag: '#e7b93a', mouse: true }, s.docked !== null);
-
     for (let i = sparks.length - 1; i >= 0; i--) { const q = sparks[i]; q.life -= dt; if (q.life <= 0) { sparks.splice(i, 1); continue; } q.x += q.vx * dt; q.y += q.vy * dt; bx.fillStyle = q.color; bx.fillRect(Math.round(sx(q.x)), Math.round(sy(q.y)), 1, 1); }
 
-    // Scale up.
+    // Scale up, shifted by the sub-pixel camera offset.
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(buf, 0, 0, buf.width * scale, buf.height * scale);
+    ctx.drawImage(buf, Math.round(-fx * scale), Math.round(-fy * scale), buf.width * scale, buf.height * scale);
+
+    // Ships at their exact screen position.
+    const toScreen = (x, y) => [(x * P - camX) * scale, (y * P - camY) * scale];
+    const ship = (o, sail, look, docked) => {
+      sx2.clearRect(0, 0, SPR, SPR);
+      // 64 fixed headings: a turning hull steps cleanly instead of shimmering pixel by pixel.
+      const h = Math.round(o.h / (Math.PI / 32)) * (Math.PI / 32);
+      drawShip(sx2, SPR / 2, SPR / 2, h, sail, s.wind.from, look, docked);
+      let [X, Y] = toScreen(o.x, o.y);
+      if (snap) { X = Math.round(X / scale) * scale; Y = Math.round(Y / scale) * scale; }
+      if (look === LOOK) debug.frames.push({ t, X: Math.round(X), Y: Math.round(Y), terrainX: Math.round(-fx * scale) - ox * scale, terrainY: Math.round(-fy * scale) - oy * scale });
+      if (debug.frames.length > 2000) debug.frames.shift();
+      ctx.drawImage(spr, Math.round(X - (SPR / 2) * scale), Math.round(Y - (SPR / 2) * scale), SPR * scale, SPR * scale);
+    };
+    ship(Pi, p.sail ?? 1, CATS, false);
+    ship(B, b.sail, LOOK, s.docked !== null);
 
     // Labels and markers at full resolution.
     const dpr = canvas.width / (canvas.clientWidth || canvas.width);
     const fs = Math.round(13 * dpr);
     ctx.font = `700 ${fs}px "Trebuchet MS", system-ui, sans-serif`;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    const toScreen = (x, y) => [sx(x) * scale, sy(y) * scale];
     for (const port of s.ports) {
       const [X, Y] = toScreen(port.x, port.y - 1.6);
       const inside = X > 0 && Y > 0 && X < canvas.width && Y < canvas.height;
@@ -189,7 +230,7 @@ export function createRenderer(canvas, game, map, opts = {}) {
       else if (opts.markers !== false) edgeMarker(ctx, port, X, Y, fs, canvas, b);
     }
     if (s.docked === null && dockable(game)) {
-      const [X, Y] = toScreen(b.x, b.y + 1.4);
+      const [X, Y] = toScreen(B.x, B.y + 1.6);
       label(ctx, opts.dockHint || 'E / Space: tie up', X, Y, fs, '#2e7d4f');
     }
     if (opts.waypoint != null) {
@@ -221,7 +262,7 @@ export function createRenderer(canvas, game, map, opts = {}) {
     c.font = `700 ${fs}px "Trebuchet MS", system-ui, sans-serif`;
   }
 
-  return { frame, onEvent, resize, terrain, get scale() { return scale; } };
+  return { frame, beforeStep, onEvent, resize, terrain, debug, get scale() { return scale; } };
 }
 
 function roundRect(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
@@ -260,7 +301,7 @@ export function drawShip(c, x, y, heading, sail, windFrom, look, docked = false)
   if (sail > 0.04 && !docked) {
     const rel = wrap(windFrom - heading);
     const side = rel > 0 ? -1 : 1;
-    const ease = Math.min(1.35, Math.max(0.2, (Math.abs(rel) - 0.6) * 0.75));
+    const ease = Math.round(Math.min(1.35, Math.max(0.2, (Math.abs(rel) - 0.6) * 0.75)) * 8) / 8;
     c.save(); c.translate(0, -1); c.rotate(side * ease);
     const len = 3 + sail * 4;
     c.fillStyle = look.sail; c.fillRect(0, 0, side * 1.6, len);

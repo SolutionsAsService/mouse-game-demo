@@ -46,7 +46,7 @@ export function createBot(game) {
 
   /** The best heading to sail: the most progress toward the destination over open water, outside the
    *  no-go zone. Beating upwind falls out of this: the two close-hauled headings take turns as each runs out of sea. */
-  let last = null;
+  let last = null, hold = 0;
   function pickHeading(b, windFrom) {
     const w = game.world, here = field[Math.floor(b.y) * w.w + Math.floor(b.x)];
     let best = null, bestScore = -Infinity;
@@ -80,9 +80,11 @@ export function createBot(game) {
     if (!dest) { dest = s.ports[0]; field = flowField(game.world, Math.floor(dest.x), Math.floor(dest.y)); }
     const d = Math.hypot(dest.x - b.x, dest.y - b.y);
     if (dockable(game)?.id === dest.id) { dock(game); return { steer: 0, sail: -1 }; }
-    const want = pickHeading(b, s.wind.from);
-    const err = wrap(want - b.heading);
-    const steer = Math.max(-1, Math.min(1, err * 2.5));
+    // Re-plan five times a second, or at once if the course ahead closes: a steady hand, not a twitchy one.
+    const blocked = last !== null && !lineClear(game.world, b.x, b.y, b.x + Math.sin(last) * 2.5, b.y - Math.cos(last) * 2.5);
+    if (--hold <= 0 || blocked || last === null) { pickHeading(b, s.wind.from); hold = 12; }
+    const err = wrap(last - b.heading);
+    const steer = Math.max(-1, Math.min(1, err * 2.2));
     // Ease off near the dock so the boat can stop and tie up.
     // Shorten sail when the bow points at rocks close ahead, as a careful skipper would.
     const ahead = lineClear(game.world, b.x, b.y, b.x + Math.sin(b.heading) * 2.5, b.y - Math.cos(b.heading) * 2.5);

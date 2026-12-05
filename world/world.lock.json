@@ -3,28 +3,32 @@
   "formatVersion": 1,
   "game": "brine-and-brie",
   "generator": {
-    "name": "terrain.tactical-maps/world",
-    "version": "0.2.0"
+    "name": "terrain.tactical-maps/open-sea",
+    "version": "0.1.0"
   },
   "params": {
-    "seed": 15,
-    "mapType": "archipelago",
+    "seed": 9,
+    "mapType": "open_sea",
     "width": 128,
     "height": 128,
     "terrain": {
       "roughness": 0.5,
-      "water": 0.5,
+      "water": 0.86,
       "vegetation": 0.4
     },
     "structures": {
-      "density": 0.1,
-      "ruins": false,
-      "roads": false
+      "density": 0.7,
+      "ruins": true,
+      "roads": true
     },
     "gameplay": {
       "validateConnectivity": true,
-      "minimumSpawnDistance": 10
+      "minimumSpawnDistance": 20
+    },
+    "chunk": {
+      "x": 2,
+      "y": 1
     }
   },
-  "contentHash": "3223972ea16e1f98fe3c50ff87755dad6e1b46f97c991298ab78a900e1d0faa1"
+  "contentHash": "ee2d49b2865f199e699f677feb0b9987cc978e02f60d941bcdbe7009aa84d841"
 }

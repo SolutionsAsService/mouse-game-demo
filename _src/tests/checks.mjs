@@ -26,6 +26,9 @@ export const checks = [
     const lock = JSON.parse(readFileSync(new URL('world/world.lock.json', root)));
     ok(src.contentHash === map.contentHash, 'site/world/sea.json differs from the generated world');
     ok(JSON.stringify(lock).includes(map.contentHash), 'world.lock.json does not pin this map');
+    const v = readFileSync(new URL('site/js/sea.js', root), 'utf8').match(/SEA_VERSION = '(\w+)'/)?.[1];
+    ok(v && map.contentHash.startsWith(v), 'site/js/sea.js SEA_VERSION is stale: browsers would load a cached old map');
+    ok(readFileSync(new URL('site/play.html', root), 'utf8').includes(`world/sea.json?v=${v}`), 'play.html preloads a different map version');
     return { contentHash: map.contentHash, format: map.format, size: `${map.width}x${map.height}` };
   }],
   ['every harbour is reachable from every other', () => {

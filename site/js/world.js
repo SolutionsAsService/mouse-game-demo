@@ -34,7 +34,8 @@ export function buildWorld(map) {
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       if (!water[y * w + x]) continue;
       let n = 0;
-      for (const [dx, dy] of DIRS8) { const nx = x + dx, ny = y + dy; if (nx >= 0 && ny >= 0 && nx < w && ny < h && water[ny * w + nx]) n++; }
+      // Beyond the map edge counts as open water, so the border is never filled in.
+      for (const [dx, dy] of DIRS8) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= w || ny >= h || water[ny * w + nx]) n++; }
       if (n < 4) fill.push(y * w + x);
     }
     for (const i of fill) water[i] = 0;
@@ -111,11 +112,14 @@ function placePorts(world) {
     for (const [dx, dy] of DIRS8) if (sea[(y + dy * 2) * w + x + dx * 2]) open++;
     if (landNear >= 12 && open >= 5 && room >= 14 && deep >= 3) coast.push({ x, y, qx: land[0], qy: land[1] });
   }
-  // Start from the coast point nearest the middle of the sea; then always take the farthest from those chosen.
+  // Start from the best home; then always take the coast point farthest from those chosen.
   let cx = 0, cy = 0, n = 0;
   for (let i = 0; i < w * h; i++) if (sea[i]) { cx += i % w; cy += (i / w) | 0; n++; }
   cx /= n; cy /= n;
-  coast.sort((a, b) => Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy) || a.y - b.y || a.x - b.x);
+  // Home is central but opens onto wide water: score = sea tiles within 7 tiles, less distance from the middle.
+  const openness = c => { let n = 0; for (let yy = -7; yy <= 7; yy++) for (let xx = -7; xx <= 7; xx++) { const x = c.x + xx, y = c.y + yy; if (x >= 0 && y >= 0 && x < w && y < h && sea[y * w + x]) n++; } return n; };
+  for (const c of coast) c.score = openness(c) - Math.hypot(c.x - cx, c.y - cy) * 2;
+  coast.sort((a, b) => b.score - a.score || a.y - b.y || a.x - b.x);
   const chosen = [coast[0]];
   while (chosen.length < PORT_NAMES.length) {
     let pick = null, far = -1;

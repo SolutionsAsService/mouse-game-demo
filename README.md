@@ -6,7 +6,7 @@ Play: <https://mouse-game-demo.shadw.app/>
 
 A demo game on the SHADW stack:
 
-- **Terrain** generated the sea (`world/`, locked by content hash).
+- **Terrain** generated the sea: one chunk of its `open_sea` world (`world/`, locked by content hash).
 - **Forge** runs the tests (`shadw game test`).
 - **Shadw** serves the site as static files.
 
