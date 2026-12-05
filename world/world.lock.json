@@ -4,7 +4,7 @@
   "game": "brine-and-brie",
   "generator": {
     "name": "terrain.tactical-maps/open-sea",
-    "version": "0.1.0"
+    "version": "0.2.0"
   },
   "params": {
     "seed": 9,
@@ -30,5 +30,5 @@
       "y": 1
     }
   },
-  "contentHash": "ee2d49b2865f199e699f677feb0b9987cc978e02f60d941bcdbe7009aa84d841"
+  "contentHash": "fb11e11719b1ae2e69bbcb5410c0d26661d7c1966b224b4b575bd2a32aa0d53a"
 }
