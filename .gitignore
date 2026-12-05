@@ -1,0 +1,6 @@
+node_modules/
+.work/
+.shadw/
+.forge/
+*.log
+.DS_Store

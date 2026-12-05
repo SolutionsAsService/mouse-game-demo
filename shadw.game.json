@@ -1,0 +1,24 @@
+{
+  "game": "brine-and-brie",
+  "name": "Brine & Brie",
+  "engine": { "name": "none" },
+  "world": {
+    "generator": "tactical-maps",
+    "params": {
+      "mapType": "archipelago",
+      "seed": 15,
+      "width": 128,
+      "height": 128,
+      "gameplay": { "spawnCount": 2, "minimumSpawnDistance": 10 },
+      "terrain": { "water": 0.5, "roughness": 0.5, "vegetation": 0.4 },
+      "structures": { "density": 0.1, "roads": false, "ruins": false }
+    }
+  },
+  "test": {
+    "command": ["node", "_src/tests/forge.mjs"],
+    "timeout": "120s",
+    "memory": "512Mi"
+  },
+  "keys": { "tiers": ["dev", "beta", "retail"], "device_limit": 3 },
+  "deploy": { "web": "site" }
+}

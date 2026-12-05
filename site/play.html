@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Play Brine &amp; Brie: a mouse trading voyage</title>
+<meta name="description" content="Sail a mouse's boat between six harbours, trade cheap goods for cheese and buy the Golden Wheel. Free to play in your browser.">
+<link rel="canonical" href="https://mouse-game-demo.shadw.app/play">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#163f59">
+<link rel="stylesheet" href="css/site.css">
+<link rel="preload" href="world/sea.json" as="fetch" crossorigin>
+</head>
+<body class="game">
+<a class="skip" href="#sea">Skip to the game</a>
+<header class="top">
+  <a class="brand" href="index.html"><img src="favicon.svg" alt="" width="28" height="28">Brine &amp; Brie</a>
+  <nav aria-label="Site">
+    <a href="index.html">Home</a>
+    <a href="play.html" aria-current="page">Play</a>
+    <a href="guide.html">Guide</a>
+    <a href="about.html">About</a>
+  </nav>
+</header>
+<main class="stage">
+  <canvas id="sea" tabindex="0" aria-label="The sea. Steer with A and D or the arrow keys, raise and lower the sail with W and S, tie up with E."></canvas>
+
+  <div class="hud">
+    <div class="panelbox stat" id="goal" role="meter" aria-label="Cheese toward the Golden Wheel" aria-valuemin="0" aria-valuemax="150" aria-valuenow="20">
+      <small>Cheese</small><b><span id="cheese">20</span><span class="hide-sm"> / 150</span></b><div class="bar"><i id="goalbar"></i></div>
+    </div>
+    <div class="panelbox stat"><small>Hold</small><b id="hold">0/6</b></div>
+    <div class="panelbox stat"><small>Hull</small><b id="hulltxt">40/40</b><div class="bar"><i id="hullbar"></i></div></div>
+    <div class="panelbox stat hide-sm"><small>Sail</small><b id="speed">tied up</b><div class="bar"><i id="sailbar"></i></div></div>
+    <div class="panelbox wind">
+      <svg id="windarrow" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="13" fill="#fffaf0" stroke="#2a2118" stroke-width="2"/><path d="M15 4 L21 18 L15 15 L9 18 Z" fill="#1f5577"/></svg>
+      <div class="stat"><small>Wind</small><b id="windtxt">from NE</b><small id="pointtxt"></small></div>
+    </div>
+    <div class="tools">
+      <button id="chartBtn" type="button" aria-keyshortcuts="M">Chart <span class="hide-sm">(M)</span></button>
+      <button id="mute" type="button" aria-pressed="false">Sound on</button>
+      <button id="pauseBtn" type="button" aria-keyshortcuts="Escape">Pause</button>
+    </div>
+  </div>
+
+  <p class="objective panelbox" id="objective" aria-live="polite"></p>
+  <div class="toast panelbox" id="toast" role="status" aria-live="polite"></div>
+
+  <div class="touch" aria-label="Touch controls">
+    <div class="pad">
+      <button data-hold="steer:-1" aria-label="Steer left">⟲</button>
+      <button data-hold="steer:1" aria-label="Steer right">⟳</button>
+    </div>
+    <button id="t-dock" type="button" disabled>Tie up</button>
+    <div class="col">
+      <button data-hold="sail:1" aria-label="Raise sail">▲</button>
+      <button data-hold="sail:-1" aria-label="Lower sail">▼</button>
+    </div>
+  </div>
+
+  <section class="overlay" id="title" aria-labelledby="t-h">
+    <div class="sheet title-sheet">
+      <h1 id="t-h">Brine &amp; Brie</h1>
+      <p>You are a mouse with a little boat and 20 cheese. Buy goods where they are cheap, sell them where they are wanted, and save up 150 cheese for the Golden Wheel at Old Wharf.</p>
+      <div class="row">
+        <button class="btn" id="newgame" type="button">Set sail</button>
+        <button class="btn ghost" id="continue" type="button" hidden>Continue voyage</button>
+      </div>
+      <dl class="keys" aria-label="Controls">
+        <dt><kbd>A</kbd> <kbd>D</kbd> / <kbd>←</kbd> <kbd>→</kbd></dt><dd>steer</dd>
+        <dt><kbd>W</kbd> <kbd>S</kbd> / <kbd>↑</kbd> <kbd>↓</kbd></dt><dd>raise and lower the sail</dd>
+        <dt><kbd>E</kbd> / <kbd>Space</kbd></dt><dd>tie up at a dock</dd>
+        <dt><kbd>M</kbd></dt><dd>chart of the sea</dd>
+      </dl>
+      <p><small>About 10 minutes a voyage. Saves itself. <a href="guide.html">How to play</a></small></p>
+    </div>
+  </section>
+
+  <section class="overlay" id="port" hidden aria-labelledby="portname" role="dialog">
+    <div class="sheet">
+      <div class="porthead"><h2 id="portname">Harbour</h2><button id="castoff" type="button" aria-keyshortcuts="W">Cast off (W)</button></div>
+      <p class="porttip" id="porttip"></p>
+      <p id="porttrade"></p>
+      <p><b id="portstats"></b></p>
+      <table>
+        <thead><tr><th scope="col">Good</th><th scope="col" class="col-stock">Stock</th><th scope="col">Buy</th><th scope="col">Sell</th><th scope="col">Have</th><th scope="col"><span class="hide-sm">Trade</span></th></tr></thead>
+        <tbody id="market"></tbody>
+      </table>
+      <h3>Harbour</h3>
+      <div id="services"></div>
+      <p class="portmsg" id="portmsg" aria-live="polite"></p>
+      <p><small>Prices move as you trade: buying makes goods dearer, selling makes them cheaper.</small></p>
+    </div>
+  </section>
+
+  <section class="overlay" id="chart" hidden aria-labelledby="chart-h" role="dialog">
+    <div class="sheet">
+      <div class="row" style="margin:0 0 8px;justify-content:space-between"><h2 id="chart-h" style="margin:0">Chart</h2><button id="closeChart" type="button">Close (M)</button></div>
+      <canvas id="chartcv" aria-label="Map of the sea with the six harbours and what each makes and wants. Click a harbour or press 1 to 6 to set a waypoint."></canvas>
+      <p style="margin:8px 0 0"><small>Click a harbour (or press 1 to 6) to mark it as a waypoint on your screen.</small></p>
+    </div>
+  </section>
+
+  <section class="overlay" id="pause" hidden aria-labelledby="p-h" role="dialog">
+    <div class="sheet title-sheet">
+      <h2 id="p-h">Paused</h2>
+      <p>Your voyage is saved.</p>
+      <div class="row"><button class="btn" id="resume" type="button">Resume</button><a class="btn ghost" href="index.html">Leave</a></div>
+    </div>
+  </section>
+
+  <section class="overlay" id="win" hidden aria-labelledby="w-h" role="dialog">
+    <div class="sheet title-sheet">
+      <h2 id="w-h">The Golden Wheel is yours!</h2>
+      <p>The finest wheel of cheese in the Old World rolls up your gangplank. Every mouse in Briehaven will hear of this.</p>
+      <ul class="winlist" id="winstats"></ul>
+      <div class="row"><button class="btn" id="again" type="button">Sail again</button><a class="btn ghost" href="index.html">Home</a></div>
+    </div>
+  </section>
+</main>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

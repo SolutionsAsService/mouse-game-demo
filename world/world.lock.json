@@ -1,0 +1,30 @@
+{
+  "format": "shadw.game.world-lock",
+  "formatVersion": 1,
+  "game": "brine-and-brie",
+  "generator": {
+    "name": "terrain.tactical-maps/world",
+    "version": "0.2.0"
+  },
+  "params": {
+    "seed": 15,
+    "mapType": "archipelago",
+    "width": 128,
+    "height": 128,
+    "terrain": {
+      "roughness": 0.5,
+      "water": 0.5,
+      "vegetation": 0.4
+    },
+    "structures": {
+      "density": 0.1,
+      "ruins": false,
+      "roads": false
+    },
+    "gameplay": {
+      "validateConnectivity": true,
+      "minimumSpawnDistance": 10
+    }
+  },
+  "contentHash": "3223972ea16e1f98fe3c50ff87755dad6e1b46f97c991298ab78a900e1d0faa1"
+}
