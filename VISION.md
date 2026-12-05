@@ -28,7 +28,8 @@ A small, complete browser game. A mouse sails a boat between six harbours, buys 
 | 8 | The Shadw MCP installed and tested for deployment | owner | Installed and read-only tools tested; a real deploy needs the user's `SHADW_API_KEY` and their go-ahead |
 | 9 | Playable by a stranger within seconds, with keyboard or touch, without holding keys | inferred | Built: title screen takes input at 85 ms; every key works as a tap |
 | 10 | Movement is much, much smoother: no shake in the boat, the camera or the steering | owner | Built: interpolated 60 Hz sim, sub-pixel camera, eased rudder, coast sliding. Boat wobble at 144 Hz 2.23 → 0.17 px |
-| 11 | A regenerated map with more open sea between the harbours | owner | Built: Terrain `open_sea` chunk (seed 9, chunk 2,1); sea 50% → 86%, routes 86–288 → 49–147 tiles. Open item: straight coast edges from a Terrain bug |
+| 11 | A regenerated map with more open sea between the harbours | owner | Built: Terrain `open_sea` chunk (seed 9, chunk 2,1); sea 50% → 86%, routes 86–288 → 49–147 tiles. Straight coasts fixed in Terrain open_sea 0.2.0 |
+| 12 | A better map: many islands spread over the sea, not one landmass in open water | owner | Built: picked with `gdada-map-design` (Terrain map-design search plus `terrain.spread`): seed 23, chunk 1,0, water 0.83, spread 0.6. Design grade D (0.557) → A (1.0): islands 6 → 16, largest island 92% → 22% of the land, coverage 0.69 → 1, open water 39 → 11 tiles |
 
 ## Hard limits
 
@@ -42,3 +43,4 @@ A small, complete browser game. A mouse sails a boat between six harbours, buys 
 - 2026-12-05, "intall and test schadw mcp for deployment": Must-have 8.
 - 2026-12-05, "moveemnt is very shaky needs to be much muc smoother": Must-have 10 (smooth motion). Graded B+, "a great A idea, just needs execution".
 - 2026-12-05, "repo map with more open sea to palces": Must-have 11 (regenerate the map with open sea between harbours).
+- 2026-12-05, "should be more isleands spread just open sea looks sill this is liek C plus map redo imporve": Must-have 12 (many islands spread over the sea).

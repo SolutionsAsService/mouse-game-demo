@@ -8,17 +8,18 @@
     "generator": "tactical-maps",
     "params": {
       "mapType": "open_sea",
-      "seed": 9,
+      "seed": 23,
       "chunk": {
-        "x": 2,
-        "y": 1
+        "x": 1,
+        "y": 0
       },
       "width": 128,
       "height": 128,
       "terrain": {
-        "water": 0.86,
+        "water": 0.83,
         "roughness": 0.5,
-        "vegetation": 0.4
+        "vegetation": 0.4,
+        "spread": 0.6
       }
     }
   },

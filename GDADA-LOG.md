@@ -288,3 +288,12 @@ Owner verdict on round 1: **B+**, "a great A idea, just need execution". **Mode:
 **Open items:**
 1. **Terrain `open_sea` bug.** Heights are scaled linearly across the border slope, so at 80%+ water no land forms in the slope and coasts end in straight lines at x and y = slope width (21 tiles at 128²). This map still shows short straight edges on its southwest island. Proposed fix (in shadw-terrain): subtract a falloff instead of multiplying, or rank-normalise per band.
 2. Pirate difficulty still needs a human playtest.
+
+### Move M15: Archipelago sea from a map-design search (BREAK)
+- **Owner:** "should be more isleands spread just open sea looks sill this is liek C plus map redo imporve" (Must-have 12).
+- **Measured before:** Terrain's map-design score graded the sea D (0.557): 6 islands, one holding 92% of the land, land in 69% of the interior grid, 39 tiles of empty sea.
+- **Search:** 1,200 seeds, chunks and water levels and three roughness values topped out at B, because the noise clusters land. Terrain gained `terrain.spread` (island sites on a hashed world grid, off by default). The next search found many perfect scores. Four were checked by eye, and seed 23, chunk 1,0, water 0.83, spread 0.6 was chosen for its varied island sizes and land in every region.
+- **After:** grade A (1.0): 16 islands, largest 22% of the land, full coverage, 11 tiles of open water at most. Content hash 087c84616955.
+- **Played:** `node --test` and Forge 7/7. Harbours placed and reachable; the bot wins on three seeds (its run takes 35 to 42 s, longer voyages, inside Forge's 120 s).
+- **Tool:** `gdada-map-design` (`skills/gdada-map-design/scripts/map_design.mjs score|search|apply`).
+- **Result:** KEEP. Open item: a human playtest of the longer voyages and the pirates on the new sea.

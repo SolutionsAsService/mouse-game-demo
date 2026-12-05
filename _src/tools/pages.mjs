@@ -138,7 +138,7 @@ const pages = [
   <div class="prose">
     <h2>Made on SHADW</h2>
     <ul>
-      <li><b>Terrain</b> generated the sea. The map is one chunk of Terrain’s open-sea world (seed 9, chunk 2,1, 128 × 128 tiles): open water with islands rising inside it, locked by content hash so every player sails the same sea.</li>
+      <li><b>Terrain</b> generated the sea. The map is one chunk of Terrain’s open-sea world (seed 23, chunk 1,0, 128 × 128 tiles), an archipelago of islands spread across open water, picked by Terrain’s map-design search and locked by content hash so every player sails the same sea.</li>
       <li><b>Forge</b> runs the tests: a bot captain sails a whole voyage on every build and must win, and a replay must give the same hash twice.</li>
       <li><b>Shadw</b> serves the site as plain static files. There is no server and no account.</li>
     </ul>

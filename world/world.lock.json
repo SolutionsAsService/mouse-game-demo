@@ -7,14 +7,15 @@
     "version": "0.2.0"
   },
   "params": {
-    "seed": 9,
+    "seed": 23,
     "mapType": "open_sea",
     "width": 128,
     "height": 128,
     "terrain": {
       "roughness": 0.5,
-      "water": 0.86,
-      "vegetation": 0.4
+      "water": 0.83,
+      "vegetation": 0.4,
+      "spread": 0.6
     },
     "structures": {
       "density": 0.7,
@@ -26,9 +27,9 @@
       "minimumSpawnDistance": 20
     },
     "chunk": {
-      "x": 2,
-      "y": 1
+      "x": 1,
+      "y": 0
     }
   },
-  "contentHash": "fb11e11719b1ae2e69bbcb5410c0d26661d7c1966b224b4b575bd2a32aa0d53a"
+  "contentHash": "087c846169559e8184993474d31f84aabece0020b9d9437852d774f80093331c"
 }
